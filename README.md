@@ -1,0 +1,2 @@
+# dorans-bot-translations
+
