@@ -1,0 +1,18 @@
+name: Validate translations
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # No dependencies on purpose: contributors can run the identical check locally
+      # with `node validate.mjs` and nothing to install.
+      - run: node validate.mjs
