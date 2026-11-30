@@ -1,0 +1,22 @@
+name: Request a language
+description: Ask for a language the bot does not speak yet
+title: "Language: "
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Which language?
+      placeholder: Italian
+    validations:
+      required: true
+  - type: dropdown
+    id: help
+    attributes:
+      label: Can you help look after it?
+      description: A language gets added once at least one person can.
+      options:
+        - Yes, I can translate it
+        - I can help review
+        - No, just asking
+    validations:
+      required: true
