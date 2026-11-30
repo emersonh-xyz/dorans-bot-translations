@@ -24,6 +24,47 @@ const placeholders = (value) =>
     .sort()
     .join(", ");
 
+/** Anything that becomes clickable or pings someone once Discord shows it. */
+const linksAndMentions = (value) =>
+  value.match(/https?:\/\/[^\s)>]+|www\.\S+|discord\.gg\/\S+|\]\([^)]*\)|@everyone|@here|<[@#][^>]*>/gi) ?? [];
+
+/** What is wrong with one translated line, as messages to show. Empty means it is fine. */
+export function check(key, value, english) {
+  if (!Object.hasOwn(english, key)) {
+    return [
+      "This key is not in en.json. If you did not add it, it was renamed or removed in the bot;" +
+        "\n     delete the line. If you changed the left-hand side, change it back.",
+    ];
+  }
+  if (typeof value !== "string") return [`Value must be text, got ${typeof value}.`];
+
+  const found = [];
+  if (placeholders(value) !== placeholders(english[key])) {
+    found.push(
+      "Placeholders do not match English." +
+        `\n       English:    ${placeholders(english[key]) || "(none)"}` +
+        `\n       This file:  ${placeholders(value) || "(none)"}` +
+        "\n     Keep {placeholders} exactly as written. They get replaced with real values,\n" +
+        "     so a changed or missing one ships a literal { } to users.",
+    );
+  }
+
+  const allowed = linksAndMentions(english[key]);
+  const added = linksAndMentions(value).filter((x) => !allowed.includes(x));
+  if (added.length) {
+    found.push(`Adds a link or mention that English does not have: ${added.join(" ")}`);
+  }
+
+  if (key.endsWith(".description") && value.length > DESCRIPTION_LIMIT) {
+    found.push(
+      `${value.length} characters, limit is ${DESCRIPTION_LIMIT}.` +
+        "\n     Discord rejects the whole command list if any description is too long." +
+        "\n     Shorten it, even if that loses some nuance.",
+    );
+  }
+  return found;
+}
+
 function load(file) {
   const raw = readFileSync(join(LOCALES, file), "utf8");
   try {
@@ -36,63 +77,36 @@ function load(file) {
   }
 }
 
-const english = load("en.json");
-const files = readdirSync(LOCALES)
-  .filter((f) => f.endsWith(".json") && f !== "en.json")
-  .sort();
-
-let problems = 0;
-
-for (const file of files) {
-  const translated = load(file);
-  const found = [];
-
-  for (const [key, value] of Object.entries(translated)) {
-    if (!(key in english)) {
-      found.push(`${key}\n     This key is not in en.json. It was probably renamed or removed; delete it here too.`);
-      continue;
-    }
-
-    if (typeof value !== "string") {
-      found.push(`${key}\n     Value must be text, got ${typeof value}.`);
-      continue;
-    }
-
-    if (placeholders(value) !== placeholders(english[key])) {
-      found.push(
-        `${key}\n     Placeholders do not match English.` +
-          `\n       English:    ${placeholders(english[key]) || "(none)"}` +
-          `\n       This file:  ${placeholders(value) || "(none)"}` +
-          `\n     Keep {placeholders} exactly as written. They get replaced with real values,` +
-          `\n     so a changed or missing one ships a literal { } to users.`,
-      );
-    }
-
-    if (key.endsWith(".description") && value.length > DESCRIPTION_LIMIT) {
-      found.push(
-        `${key}\n     ${value.length} characters, limit is ${DESCRIPTION_LIMIT}.` +
-          `\n     Discord rejects the whole command list if any description is too long.` +
-          `\n     Shorten it, even if that loses some nuance.`,
-      );
-    }
-  }
-
-  const done = Object.keys(translated).filter((k) => k in english).length;
+function main() {
+  const english = load("en.json");
   const total = Object.keys(english).length;
-  const pct = Math.round((done / total) * 100);
+  const files = readdirSync(LOCALES)
+    .filter((f) => f.endsWith(".json") && f !== "en.json")
+    .sort();
+  let problems = 0;
 
-  if (found.length) {
+  for (const file of files) {
+    const translated = load(file);
+    const found = Object.entries(translated).flatMap(([key, value]) =>
+      check(key, value, english).map((message) => `${key}\n     ${message}`),
+    );
+    const done = Object.keys(translated).filter((k) => Object.hasOwn(english, k)).length;
+    const progress = `${done}/${total} translated (${Math.round((done / total) * 100)}%)`;
+
     problems += found.length;
-    console.log(`\n${file}  ${done}/${total} translated (${pct}%)  ${found.length} problem(s)`);
-    for (const f of found) console.log(`  - ${f}`);
-  } else {
-    console.log(`${file.padEnd(12)} ${String(done).padStart(4)}/${total} translated (${pct}%)  OK`);
+    if (found.length) {
+      console.log(`\n${file}  ${progress}  ${found.length} problem(s)`);
+      for (const f of found) console.log(`  - ${f}`);
+    } else {
+      console.log(`${file.padEnd(12)} ${progress.padStart(26)}  OK`);
+    }
   }
+
+  if (problems) {
+    console.log(`\n${problems} problem(s) found. Nothing here is about translation quality, only formatting.`);
+    process.exit(1);
+  }
+  console.log(`\nAll ${files.length} translation files pass.`);
 }
 
-if (problems) {
-  console.log(`\n${problems} problem(s) found. Nothing here is about translation quality, only formatting.`);
-  process.exit(1);
-}
-
-console.log(`\nAll ${files.length} translation files pass.`);
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();

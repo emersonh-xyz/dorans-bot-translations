@@ -1,0 +1,20 @@
+name: Report a bad translation
+description: Something the bot says reads wrong, and you would rather not edit it yourself
+title: "Wording: "
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Which language?
+    validations:
+      required: true
+  - type: textarea
+    id: text
+    attributes:
+      label: What does it say now?
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: What should it say?
